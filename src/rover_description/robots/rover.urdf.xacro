@@ -1,0 +1,296 @@
+<?xml version="1.0"?>
+<robot name="rover" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Shared includes -->
+  <xacro:include filename="$(find rover_description)/urdf/materials.xacro" />
+  <xacro:include filename="$(find rover_description)/urdf/inertials.xacro" />
+
+  <!-- Base/body -->
+  <xacro:include filename="$(find rover_description)/urdf/bases/body.urdf.xacro" />
+  <xacro:include filename="$(find rover_description)/urdf/bases/rocker.urdf.xacro" />
+  <xacro:include filename="$(find rover_description)/urdf/bases/bogie.urdf.xacro" />
+  <xacro:include filename="$(find rover_description)/urdf/bases/differential.urdf.xacro" />
+  <xacro:include filename="$(find rover_description)/urdf/bases/turnbuckle.urdf.xacro" />
+
+  <!-- Wheels -->
+  <xacro:include filename="$(find rover_description)/urdf/wheels/corner.urdf.xacro" />
+  <xacro:include filename="$(find rover_description)/urdf/wheels/wheel.urdf.xacro" />
+
+  <!-- Sensors -->
+  <xacro:include filename="$(find rover_description)/urdf/sensors/all_sensors.urdf.xacro" />
+
+  <!-- Dummy root link (URDF requires a root; body is mounted on this) -->
+  <link name="base_link"/>
+
+  <!-- Body -->
+  <xacro:body parent="base_link"/>
+
+  <!-- Rockers (left/right) -->
+  <xacro:rocker parent="body_box_link" lat_label="left"  reflect="1"/>
+  <xacro:rocker parent="body_box_link" lat_label="right" reflect="-1"/>
+
+  <!-- Bogies (left/right) -->
+  <xacro:bogie lat_label="left"  reflect="1"/>
+  <xacro:bogie lat_label="right" reflect="-1"/>
+
+  <!-- Differential -->
+  <xacro:differential parent="body_box_link"/>
+
+  <!-- Turnbuckles (left/right) -->
+  <xacro:turnbuckle lat_label="left"  reflect="1"/>
+  <xacro:turnbuckle lat_label="right" reflect="-1"/>
+
+  <!-- Corner links: front + back, left + right -->
+  <xacro:corner_link lon_label="front" lat_label="left"  reflect="1"/>
+  <xacro:corner_link lon_label="front" lat_label="right" reflect="-1"/>
+  <xacro:corner_link lon_label="back"  lat_label="left"  reflect="1"/>
+  <xacro:corner_link lon_label="back"  lat_label="right" reflect="-1"/>
+
+  <!-- Corner joints -->
+  <xacro:front_corner_joint lat_label="left"  reflect="1"/>
+  <xacro:front_corner_joint lat_label="right" reflect="-1"/>
+  <xacro:back_corner_joint  lat_label="left"  reflect="1"/>
+  <xacro:back_corner_joint  lat_label="right" reflect="-1"/>
+
+  <!-- Wheel links: front, mid, back x left, right -->
+  <xacro:wheel_link lon_label="front" lat_label="left"  reflect="1"/>
+  <xacro:wheel_link lon_label="front" lat_label="right" reflect="-1"/>
+  <xacro:wheel_link lon_label="mid"   lat_label="left"  reflect="1"/>
+  <xacro:wheel_link lon_label="mid"   lat_label="right" reflect="-1"/>
+  <xacro:wheel_link lon_label="back"  lat_label="left"  reflect="1"/>
+  <xacro:wheel_link lon_label="back"  lat_label="right" reflect="-1"/>
+
+  <!-- Wheel joints -->
+  <xacro:corner_wheel_joint lon_label="front" lat_label="left"  reflect="1"/>
+  <xacro:corner_wheel_joint lon_label="front" lat_label="right" reflect="-1"/>
+  <xacro:corner_wheel_joint lon_label="back"  lat_label="left"  reflect="1"/>
+  <xacro:corner_wheel_joint lon_label="back"  lat_label="right" reflect="-1"/>
+  <xacro:mid_wheel_joint lat_label="left"  reflect="1"/>
+  <xacro:mid_wheel_joint lat_label="right" reflect="-1"/>
+
+  <!-- Sensors -->
+  <xacro:sensor_imu prefix="imu" parent="body_box_link">
+    <origin xyz="0 0 0.06" rpy="0 0 0"/>
+  </xacro:sensor_imu>
+
+  <xacro:sensor_hokuyo prefix="laser" parent="body_box_link">
+    <origin xyz="0.2 0 0.08" rpy="0 0 0"/>
+  </xacro:sensor_hokuyo>
+
+  <xacro:sensor_asus_xtion prefix="camera" parent="body_box_link">
+    <origin xyz="0.2 0 0.12" rpy="0 0 0"/>
+  </xacro:sensor_asus_xtion>
+
+
+<ros2_control name="IgnitionSystem" type="system">
+    <hardware>
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+
+    <!-- ================= Steering Joints ================= -->
+
+    <joint name="front_right_corner_joint">
+        <command_interface name="position">
+
+            <!-- ==========================================================
+                TODO 1 — Configure Steering Angle Limits
+
+                Parameters:
+                  min
+                  max
+
+                Controls:
+                  Defines the minimum and maximum steering angle that
+                  can be commanded to each steering joint.
+
+                Why is this important?
+                  These limits determine how far the front and rear
+                  steering wheels are allowed to rotate. Any steering
+                  command outside this range will be clipped by the
+                  controller.
+
+                Effects:
+                • Larger limits:
+                    - Enables tighter turns.
+                    - May produce unrealistic steering if set too high.
+
+                • Smaller limits:
+                    - Produces smoother steering.
+                    - Increases the rover's turning radius.
+
+                Hint:
+                - Use values in radians.
+                - The limits should be symmetric (±θ).
+                - Most mobile robots use steering limits between
+                  ±0.5 and ±1.2 radians.
+            ========================================================== -->
+
+            <param name="min">-0.6</param>
+            <param name="max">0.6</param>
+
+        </command_interface>
+
+        <state_interface name="position">
+            <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <!--
+      NOTE:
+      Apply the same steering limits to the remaining steering joints
+      to maintain symmetric steering behaviour.
+    -->
+
+    <joint name="front_left_corner_joint">
+        <command_interface name="position">
+            <param name="min"> -0.6 </param>
+            <param name="max"> 0.6 </param>
+        </command_interface>
+        <state_interface name="position">
+            <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <joint name="back_right_corner_joint">
+        <command_interface name="position">
+            <param name="min"> -0.6 </param>
+            <param name="max"> 0.6 </param>
+        </command_interface>
+        <state_interface name="position">
+            <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <joint name="back_left_corner_joint">
+        <command_interface name="position">
+            <param name="min"> -0.6 </param>
+            <param name="max"> 0.6 </param>
+        </command_interface>
+        <state_interface name="position">
+            <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <!-- ================= Drive Wheels ================= -->
+
+    <joint name="front_right_wheel_joint">
+        <command_interface name="velocity">
+
+            <!-- ==========================================================
+                TODO 2 — Configure Maximum Wheel Speed
+
+                Parameters:
+                  min
+                  max
+
+                Controls:
+                  Defines the minimum and maximum rotational velocity
+                  that can be commanded to each drive wheel.
+
+                Why is this important?
+                  These limits determine the rover's maximum driving
+                  speed. Any velocity command beyond these limits will
+                  automatically be clipped by the controller.
+
+                Effects:
+                • Larger limits:
+                    - Higher maximum speed.
+                    - Faster mission completion.
+                    - Reduced stability if excessively large.
+
+                • Smaller limits:
+                    - Slower and smoother motion.
+                    - Easier control.
+                    - Longer travel time.
+
+                Hint:
+                - Use equal positive and negative limits so the rover
+                  can move both forward and backward.
+                - Units are radians per second (rad/s).
+                - Choose values that balance speed and stability.
+            ========================================================== -->
+
+            <param name="min">-10.0 </param>
+            <param name="max">10.0 </param>
+
+        </command_interface>
+
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <!--
+      NOTE:
+      Apply the same velocity limits to all remaining drive wheels
+      so every wheel shares the same maximum speed.
+    -->
+
+    <joint name="front_left_wheel_joint">
+        <command_interface name="velocity">
+            <param name="min"> -10.0 </param>
+            <param name="max"> 10.0 </param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <joint name="mid_right_wheel_joint">
+        <command_interface name="velocity">
+            <param name="min"> -10.0 </param>
+            <param name="max"> 10.0 </param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <joint name="mid_left_wheel_joint">
+        <command_interface name="velocity">
+            <param name="min"> -10.0 </param>
+            <param name="max"> 10.0 </param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <joint name="back_right_wheel_joint">
+        <command_interface name="velocity">
+            <param name="min"> -10.0 </param>
+            <param name="max"> 10.0 </param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+    <joint name="back_left_wheel_joint">
+        <command_interface name="velocity">
+            <param name="min"> -10.0 </param>
+            <param name="max"> 10.0 </param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+    </joint>
+
+</ros2_control>
+
+
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(find rover_description)/config/control.yaml</parameters>
+    </plugin>
+  </gazebo>
+
+</robot>
